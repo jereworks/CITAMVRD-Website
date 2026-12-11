@@ -239,7 +239,6 @@
                     <li><a href="ministries.html">Ministries</a></li>
                     <li><a href="sermons.html">Sermons</a></li>
                     <li><a href="events.html">Events</a></li>
-                    <li><a href="newsletters.html" class="active">Newsletters</a></li>
                     <li><a href="gallery.html">Gallery</a></li>
                     <li><a href="contact.html">Contact</a></li>
                 </ul>
@@ -408,9 +407,21 @@
         </div>
     </div>
 
-    <!-- Main JavaScript Logic: Sticky header, mobile menu, and scroll animations -->
+    <!-- Main JavaScript Logic: Preloader dismissal, sticky header, mobile menu, and scroll animations -->
     <script>
         document.addEventListener('DOMContentLoaded', () => {
+            const preloader = document.getElementById('citam-preloader');
+            function hidePreloader() {
+                if (!preloader) return;
+                preloader.style.opacity = '0';
+                preloader.style.pointerEvents = 'none';
+                setTimeout(() => {
+                    preloader.style.display = 'none';
+                }, 300);
+            }
+            window.addEventListener('load', hidePreloader);
+            setTimeout(hidePreloader, 2500);
+
             const header = document.getElementById('header');
             window.addEventListener('scroll', () => {
                 if (window.scrollY > 50) {
@@ -457,10 +468,10 @@
             const signupForm = document.getElementById('newsletter-signup-form');
             const signupStatus = document.getElementById('subscribe-status');
 
-            // Replace with your published Google Sheets CSV URL for newsletters, or leave empty to use fallback issues
+            // Published Google Sheets CSV URL for newsletters
             const NEWSLETTER_SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRjookTCYWGaBaHFJhtFHeq7hInaNbXn_z75mbmkugqP7En_B5Fo_IohZRKyYl6dMe0P2ZSrL9csYUL/pub?gid=0&single=true&output=csv';
 
-            // Optional endpoint (such as Formspree or Google Apps Script web app URL) to collect sign-ups
+            // Google Apps Script web app URL for subscriber sign-ups
             const SUBSCRIBE_ENDPOINT_URL = 'https://script.google.com/macros/s/AKfycbxkGADb8EYQxR1Z4F8louBJ5UmXKYW6DZQnRUqL8Ui-Dm9Pw2yzZNFDfg3OCCPTKpXcUw/exec';
 
             if (signupForm) {
@@ -514,7 +525,7 @@
                     excerpt: 'Reflections on closing the year with gratitude, anchoring families in prayer, and stepping into the new season with clarity.',
                     image: 'images/events.svg',
                     readUrl: '#subscribe',
-                    buttonText: 'Read & Request PDF',
+                    buttonText: 'Download PDF',
                     featured: true
                 },
                 {
@@ -526,7 +537,7 @@
                     excerpt: 'Key takeaways from mentorship weekends, Sunday assembly growth, and upcoming family fellowship dates.',
                     image: 'images/events.svg',
                     readUrl: '#subscribe',
-                    buttonText: 'Read Edition',
+                    buttonText: 'Download PDF',
                     featured: false
                 },
                 {
@@ -538,7 +549,7 @@
                     excerpt: 'How congregation support reached local households, partner schools, and community care initiatives.',
                     image: 'images/events.svg',
                     readUrl: '#subscribe',
-                    buttonText: 'View Summary',
+                    buttonText: 'Download PDF',
                     featured: false
                 },
                 {
@@ -550,12 +561,12 @@
                     excerpt: 'Service reminders, prayer cell schedules, and key notices for members and first-time guests.',
                     image: 'images/events.svg',
                     readUrl: '#subscribe',
-                    buttonText: 'Open Bulletin',
+                    buttonText: 'Download PDF',
                     featured: false
                 }
             ];
 
-            let allNewsletters = [];
+            let allNewsletters = [...fallbackNewsletters];
             let activeCategory = 'all';
             let searchQuery = '';
 
@@ -588,6 +599,7 @@
             }
 
             function renderSpotlight(items) {
+                if (!featuredContainer) return;
                 if (!items.length) {
                     featuredContainer.innerHTML = '';
                     return;
@@ -610,8 +622,8 @@
                             </p>
                             <p class="newsletter-excerpt">${escapeHtml(lead.excerpt)}</p>
                             <div>
-                                <a href="${escapeHtml(lead.readUrl || '#subscribe')}" class="btn btn-primary">
-                                    ${escapeHtml(lead.buttonText || 'Read Issue')}
+                                <a href="${escapeHtml(lead.readUrl || '#subscribe')}" class="btn btn-primary" target="_blank" rel="noopener noreferrer">
+                                    ${escapeHtml(lead.buttonText || 'Download PDF')}
                                 </a>
                             </div>
                         </div>
@@ -620,6 +632,7 @@
             }
 
             function renderArchive() {
+                if (!archiveContainer) return;
                 const filtered = allNewsletters.filter(item => {
                     const matchesCategory =
                         activeCategory === 'all' ||
@@ -650,8 +663,8 @@
                             </div>
                             <h3 style="font-size: 1.15rem; margin-bottom: 0.25rem;">${escapeHtml(item.title)}</h3>
                             <p class="newsletter-excerpt">${escapeHtml(item.excerpt)}</p>
-                            <a href="${escapeHtml(item.readUrl || '#subscribe')}" class="btn btn-outline" style="width: 100%; text-align: center;">
-                                ${escapeHtml(item.buttonText || 'Read More')}
+                            <a href="${escapeHtml(item.readUrl || '#subscribe')}" class="btn btn-outline" style="width: 100%; text-align: center;" target="_blank" rel="noopener noreferrer">
+                                ${escapeHtml(item.buttonText || 'Download PDF')}
                             </a>
                         </div>
                     </article>
@@ -659,46 +672,45 @@
             }
 
             async function loadNewsletters() {
-                if (!NEWSLETTER_SHEET_CSV_URL) {
-                    allNewsletters = [...fallbackNewsletters].sort((a, b) => b.date.localeCompare(a.date));
-                    renderSpotlight(allNewsletters);
-                    renderArchive();
-                    return;
-                }
+                allNewsletters = [...fallbackNewsletters].sort((a, b) => b.date.localeCompare(a.date));
 
-                try {
-                    const response = await fetch(NEWSLETTER_SHEET_CSV_URL);
-                    const csvText = await response.text();
-                    const parsed = Papa.parse(csvText, { header: true, skipEmptyLines: true });
+                if (NEWSLETTER_SHEET_CSV_URL && typeof Papa !== 'undefined') {
+                    try {
+                        const response = await fetch(NEWSLETTER_SHEET_CSV_URL);
+                        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                        const csvText = await response.text();
+                        const parsed = Papa.parse(csvText, { header: true, skipEmptyLines: true });
 
-                    const rows = parsed.data
-                        .map(rawRow => {
-                            const row = {};
-                            for (const key in rawRow) {
-                                if (key) {
-                                    row[key.trim().toLowerCase()] = rawRow[key] ? rawRow[key].trim() : '';
+                        const rows = (parsed.data || [])
+                            .map(rawRow => {
+                                const row = {};
+                                for (const key in rawRow) {
+                                    if (key) {
+                                        row[key.trim().toLowerCase()] = rawRow[key] ? rawRow[key].trim() : '';
+                                    }
                                 }
-                            }
-                            return {
-                                issue: row['issue'] || row['volume'] || '',
-                                title: row['title'] || '',
-                                category: row['category'] || row['tag'] || 'Bulletin',
-                                date: row['date'] || '',
-                                author: row['author'] || 'CITAM Valley Road',
-                                excerpt: row['excerpt'] || row['description'] || row['summary'] || '',
-                                image: resolveImageUrl(row['image_url'] || row['image'] || ''),
-                                readUrl: row['pdf_url'] || row['link'] || row['url'] || '#subscribe',
-                                buttonText: row['button_text'] || 'Read Edition',
-                                featured: (row['featured'] || '').toUpperCase() === 'TRUE'
-                            };
-                        })
-                        .filter(item => item.title)
-                        .sort((a, b) => b.date.localeCompare(a.date));
+                                return {
+                                    issue: row['issue'] || row['volume'] || '',
+                                    title: row['title'] || '',
+                                    category: row['category'] || row['tag'] || 'Bulletin',
+                                    date: row['date'] || '',
+                                    author: row['author'] || 'CITAM Valley Road',
+                                    excerpt: row['excerpt'] || row['description'] || row['summary'] || '',
+                                    image: resolveImageUrl(row['image_url'] || row['image'] || ''),
+                                    readUrl: row['pdf_url'] || row['link'] || row['url'] || '#subscribe',
+                                    buttonText: row['button_text'] || 'Download PDF',
+                                    featured: (row['featured'] || '').toUpperCase() === 'TRUE'
+                                };
+                            })
+                            .filter(item => item.title)
+                            .sort((a, b) => b.date.localeCompare(a.date));
 
-                    allNewsletters = rows.length ? rows : [...fallbackNewsletters];
-                } catch (err) {
-                    console.error('Could not load newsletters from sheet:', err);
-                    allNewsletters = [...fallbackNewsletters];
+                        if (rows.length) {
+                            allNewsletters = rows;
+                        }
+                    } catch (err) {
+                        console.error('Could not load newsletters from sheet, using fallback issues:', err);
+                    }
                 }
 
                 renderSpotlight(allNewsletters);
@@ -718,43 +730,6 @@
                 searchInput.addEventListener('input', (e) => {
                     searchQuery = e.target.value.trim();
                     renderArchive();
-                });
-            }
-
-            if (signupForm) {
-                signupForm.addEventListener('submit', async (e) => {
-                    e.preventDefault();
-                    const name = document.getElementById('subscriber-name').value.trim();
-                    const email = document.getElementById('subscriber-email').value.trim();
-
-                    if (!name || !email) return;
-
-                    if (!SUBSCRIBE_ENDPOINT_URL) {
-                        signupStatus.style.color = '#15803d';
-                        signupStatus.textContent = `Thanks, ${name}. Connect SUBSCRIBE_ENDPOINT_URL in the script to save ${email} automatically.`;
-                        signupForm.reset();
-                        return;
-                    }
-
-                    try {
-                        signupStatus.style.color = '#374151';
-                        signupStatus.textContent = 'Submitting your subscription…';
-
-                        const res = await fetch(SUBSCRIBE_ENDPOINT_URL, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ name, email, source: 'newsletters.html' })
-                        });
-
-                        if (!res.ok) throw new Error('Request failed');
-
-                        signupStatus.style.color = '#15803d';
-                        signupStatus.textContent = `You are subscribed, ${name}. New editions will be sent to ${email}.`;
-                        signupForm.reset();
-                    } catch (err) {
-                        signupStatus.style.color = '#b91c1c';
-                        signupStatus.textContent = 'Could not complete sign-up right now. Please try again later.';
-                    }
                 });
             }
 
